@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AVX1 Station</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f4f5f7; --surface:#fff; --surface2:#f0f1f4;
+  --border:rgba(0,0,0,0.08); --border2:rgba(0,0,0,0.13);
+  --text:#1a1d24; --text2:#5a5f70; --text3:#9096a8;
+  --accent:#1a6ef5; --accent2:#00a884;
+  --warn:#d97a00; --danger:#e03030; --success:#1faa55; --purple:#6d44e8;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --mono:'SF Mono','Fira Code',Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh}
+
+.topbar{background:var(--surface);border-bottom:1px solid var(--border2);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;font-family:var(--mono)}
+.logo-name{font-size:15px;font-weight:700}
+.logo-sub{font-size:10px;color:var(--text3);font-family:var(--mono)}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);font-family:var(--mono)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--text3)}
+.dot.on{background:var(--success)}
+
+.tabs{display:flex;gap:2px;padding:14px 24px 0;border-bottom:1px solid var(--border2);background:var(--surface)}
+.tab{padding:8px 16px;font-size:13px;cursor:pointer;border-radius:6px 6px 0 0;color:var(--text2);border:1px solid transparent;border-bottom:none;transition:all .15s;display:flex;align-items:center;gap:6px;font-weight:500}
+.tab:hover{color:var(--text);background:var(--surface2)}
+.tab.active{color:var(--accent);background:var(--bg);border-color:var(--border2);border-bottom-color:var(--bg)}
+.tbadge{background:var(--accent);color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700}
+
+.page{display:none;padding:24px;max-width:1100px;margin:0 auto}
+.page.active{display:block}
+
+.upload-zone{border:2px dashed var(--border2);border-radius:16px;padding:56px 24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface);margin-bottom:20px}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:#f0f5ff}
+.upload-icon{font-size:44px;margin-bottom:12px}
+.upload-title{font-size:20px;font-weight:700;margin-bottom:8px}
+.upload-sub{font-size:13px;color:var(--text2);margin-bottom:20px}
+.ubtn{background:var(--accent);color:#fff;border:none;padding:10px 22px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;margin-right:8px}
+.ubtn:hover{opacity:.88}
+.sbtn{background:var(--surface2);color:var(--text2);border:1px solid var(--border2);padding:10px 18px;border-radius:8px;font-size:13px;cursor:pointer}
+.sbtn:hover{color:var(--text)}
+#fileInput{display:none}
+
+.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;border-top:3px solid var(--mc,var(--accent))}
+.mlabel{font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.9px;margin-bottom:6px}
+.mval{font-size:26px;font-weight:700;font-family:var(--mono);color:var(--text)}
+.munit{font-size:12px;color:var(--text2);margin-left:2px;font-weight:400}
+.msub{font-size:11px;color:var(--text3);margin-top:3px}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:18px}
+.ctitle{font-size:11px;font-weight:600;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.cw{position:relative;width:100%}
+
+.ctrls{display:flex;gap:6px}
+.cbtn{background:var(--surface2);border:1px solid var(--border2);color:var(--text2);padding:3px 10px;border-radius:5px;font-size:11px;cursor:pointer;font-family:var(--mono)}
+.cbtn:hover,.cbtn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.ev-item{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;background:var(--surface2);border-radius:8px;border-left:3px solid var(--ec,var(--accent));margin-bottom:6px}
+.ev-time{font-size:11px;font-family:var(--mono);color:var(--text3);white-space:nowrap;min-width:58px}
+.ev-type{font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:4px;background:rgba(0,0,0,0.05);color:var(--ec,var(--accent));white-space:nowrap;font-weight:600}
+.ev-desc{font-size:13px;color:var(--text)}
+.ev-val{font-size:11px;color:var(--text2);margin-top:2px}
+
+.tl-bar{height:8px;background:var(--surface2);border-radius:4px;margin:8px 0 22px;position:relative;border:1px solid var(--border)}
+.tl-mark{position:absolute;top:-5px;width:18px;height:18px;border-radius:50%;border:2px solid var(--surface);cursor:pointer;transform:translateX(-50%);transition:transform .15s;box-shadow:0 1px 4px rgba(0,0,0,0.15)}
+.tl-mark:hover{transform:translateX(-50%) scale(1.4)}
+
+.sec-title{font-size:18px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.badge{font-size:10px;padding:3px 10px;border-radius:10px;font-weight:600;font-family:var(--mono)}
+
+.pdf-btn{background:var(--accent);color:#fff;border:none;padding:11px 22px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px}
+.pdf-btn:hover{opacity:.88}
+.pdf-btn:disabled{opacity:.4;cursor:not-allowed}
+
+.rp-wrap{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px;max-width:720px}
+.rp-head{display:flex;align-items:flex-start;justify-content:space-between;border-bottom:2px solid var(--accent);padding-bottom:18px;margin-bottom:22px}
+.rp-title{font-size:22px;font-weight:800;font-family:var(--mono);color:var(--accent)}
+.rp-sub{font-size:12px;color:var(--text3);margin-top:3px;font-family:var(--mono)}
+.rp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px}
+.rp-stat{padding:12px;background:var(--surface2);border-radius:8px}
+.rp-slabel{font-size:9px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;margin-bottom:4px}
+.rp-sval{font-size:17px;font-weight:700;font-family:var(--mono)}
+
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:7px 12px;color:var(--text3);font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.7px;border-bottom:1px solid var(--border)}
+td{padding:7px 12px;border-bottom:1px solid var(--border);color:var(--text);font-family:var(--mono)}
+tr:hover td{background:var(--surface2)}
+
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);cursor:pointer;padding:4px 8px;border-radius:5px}
+.li:hover{background:var(--surface2)}
+.ld{width:10px;height:10px;border-radius:2px}
+
+@media(max-width:700px){.g5,.g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">AVX</div>
+    <div>
+      <div class="logo-name">AVX1 Station</div>
+      <div class="logo-sub">BANDIRMA MISSION ANALYZER</div>
+    </div>
+  </div>
+  <div class="status">
+    <div class="dot" id="sDot"></div>
+    <span id="sTxt">Veri bekleniyor</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('upload')" id="tab-upload">📁 Veri Yükle</div>
+  <div class="tab" onclick="showTab('dashboard')" id="tab-dashboard">📊 Dashboard</div>
+  <div class="tab" onclick="showTab('charts')" id="tab-charts">📈 Grafikler</div>
+  <div class="tab" onclick="showTab('events')" id="tab-events">⚡ Olaylar <span class="tbadge" id="evCnt">0</span></div>
+  <div class="tab" onclick="showTab('report')" id="tab-report">📄 Rapor</div>
+</div>
+
+<!-- UPLOAD -->
+<div class="page active" id="page-upload">
+  <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <div class="upload-icon">🛰️</div>
+    <div class="upload-title">LOG.CSV Dosyasını Yükle</div>
+    <div class="upload-sub">SD kartından LOG.CSV'yi sürükle bırak veya seç</div>
+    <button class="ubtn" onclick="event.stopPropagation()">Dosya Seç</button>
+    <button class="sbtn" onclick="event.stopPropagation();loadDemo()">Demo Veri</button>
+    <input type="file" id="fileInput" accept=".csv,.txt" onchange="handleFile(event)">
+  </div>
+  <div class="card">
+    <div class="ctitle">Beklenen CSV Formatı</div>
+    <table>
+      <tr><th>Sütun</th><th>Açıklama</th><th>Birim</th></tr>
+      <tr><td>timestamp</td><td>Zaman</td><td>ms</td></tr>
+      <tr><td>altitude</td><td>İrtifa (BMP280)</td><td>m</td></tr>
+      <tr><td>rel_altitude</td><td>Göreceli irtifa</td><td>m</td></tr>
+      <tr><td>temperature</td><td>Sıcaklık</td><td>°C</td></tr>
+      <tr><td>pressure</td><td>Basınç</td><td>hPa</td></tr>
+      <tr><td>ax / ay / az</td><td>İvme eksenleri</td><td>g</td></tr>
+      <tr><td>gx / gy / gz</td><td>Gyro eksenleri</td><td>°/s</td></tr>
+      <tr><td>g_force</td><td>Toplam G kuvveti</td><td>g</td></tr>
+      <tr><td>tilt_angle</td><td>Eğim açısı</td><td>°</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page" id="page-dashboard">
+  <div class="sec-title">
+    Mission Summary
+    <span class="badge" style="background:#e8f0fe;color:var(--accent)" id="mLabel">—</span>
+  </div>
+
+  <div class="g5">
+    <div class="metric" style="--mc:var(--accent)">
+      <div class="mlabel">Maks İrtifa</div>
+      <div class="mval" id="m-maxalt">—<span class="munit">m</span></div>
+      <div class="msub" id="m-maxalt-t">—</div>
+    </div>
+    <div class="metric" style="--mc:var(--accent2)">
+      <div class="mlabel">Min İrtifa</div>
+      <div class="mval" id="m-minalt">—<span class="munit">m</span></div>
+      <div class="msub" id="m-minalt-t">—</div>
+    </div>
+    <div class="metric" style="--mc:var(--warn)">
+      <div class="mlabel">Maks Sıcaklık</div>
+      <div class="mval" id="m-maxtemp">—<span class="munit">°C</span></div>
+      <div class="msub" id="m-mintemp">—</div>
+    </div>
+    <div class="metric" style="--mc:var(--danger)">
+      <div class="mlabel">Maks G Kuvveti</div>
+      <div class="mval" id="m-maxg">—<span class="munit">g</span></div>
+      <div class="msub" id="m-avgg">—</div>
+    </div>
+    <div class="metric" style="--mc:var(--purple)">
+      <div class="mlabel">Maks Eğim</div>
+      <div class="mval" id="m-maxtilt">—<span class="munit">°</span></div>
+      <div class="msub" id="m-avgtilt">—</div>
+    </div>
+  </div>
+
+  <div class="g4">
+    <div class="metric" style="--mc:var(--accent)">
+      <div class="mlabel">İrtifa Farkı</div>
+      <div class="mval" id="m-altdiff">—<span class="munit">m</span></div>
+      <div class="msub">Maks − Min</div>
+    </div>
+    <div class="metric" style="--mc:var(--accent2)">
+      <div class="mlabel">Ort. Sıcaklık</div>
+      <div class="mval" id="m-avgtemp">—<span class="munit">°C</span></div>
+      <div class="msub" id="m-temprange">—</div>
+    </div>
+    <div class="metric" style="--mc:var(--warn)">
+      <div class="mlabel">Basınç Farkı</div>
+      <div class="mval" id="m-pressdiff">—<span class="munit">hPa</span></div>
+      <div class="msub" id="m-avgpress">—</div>
+    </div>
+    <div class="metric" style="--mc:var(--purple)">
+      <div class="mlabel">Süre / Kayıt</div>
+      <div class="mval" id="m-dur">—</div>
+      <div class="msub" id="m-samples">—</div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle">İrtifa Profili</div>
+      <div class="cw" style="height:190px"><canvas id="dAlt" role="img" aria-label="İrtifa grafiği"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ctitle">G Kuvveti</div>
+      <div class="cw" style="height:190px"><canvas id="dG" role="img" aria-label="G kuvveti grafiği"></canvas></div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle">Sıcaklık & Basınç</div>
+      <div class="cw" style="height:190px"><canvas id="dTemp" role="img" aria-label="Sıcaklık grafiği"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ctitle">Eğim Açısı</div>
+      <div class="cw" style="height:190px"><canvas id="dTilt" role="img" aria-label="Eğim açısı grafiği"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">İrtifa Dağılımı</div>
+    <div class="cw" style="height:140px"><canvas id="dHisto" role="img" aria-label="Histogram"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">Son Olaylar</div>
+    <div id="dEvents"></div>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="page" id="page-charts">
+  <div class="card">
+    <div class="ctitle">
+      Ana Kanallar
+      <div class="ctrls" id="typeCtrl">
+        <button class="cbtn active" onclick="setType('line',this)">Çizgi</button>
+        <button class="cbtn" onclick="setType('bar',this)">Bar</button>
+      </div>
+    </div>
+    <div class="legend" id="mainLegend"></div>
+    <div class="cw" style="height:300px"><canvas id="mainChart" role="img" aria-label="Ana grafik"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">İvme Eksenleri — ax / ay / az</div>
+    <div class="cw" style="height:220px"><canvas id="accelChart" role="img" aria-label="İvme grafiği"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Gyro Eksenleri — gx / gy / gz</div>
+    <div class="cw" style="height:220px"><canvas id="gyroChart" role="img" aria-label="Gyro grafiği"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Eğim Açısı & G Kuvveti</div>
+    <div class="cw" style="height:200px"><canvas id="tiltChart" role="img" aria-label="Eğim grafiği"></canvas></div>
+  </div>
+</div>
+
+<!-- EVENTS -->
+<div class="page" id="page-events">
+  <div class="sec-title">Tespit Edilen Olaylar</div>
+  <div class="g4" id="evStats">
+    <div class="metric" style="--mc:var(--danger)"><div class="mlabel">Yüksek G</div><div class="mval" id="ev-highg">0</div><div class="msub">G > 1.5</div></div>
+    <div class="metric" style="--mc:var(--warn)"><div class="mlabel">Sert Fren</div><div class="mval" id="ev-brake">0</div><div class="msub">ax &lt; −0.4g</div></div>
+    <div class="metric" style="--mc:var(--accent)"><div class="mlabel">Hızlı İniş</div><div class="mval" id="ev-desc">0</div><div class="msub">&gt; 5m irtifa düşüşü</div></div>
+    <div class="metric" style="--mc:var(--purple)"><div class="mlabel">Sert Viraj</div><div class="mval" id="ev-viraj">0</div><div class="msub">Eğim &gt; 20° ani</div></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Zaman Çizelgesi</div>
+    <div id="evTimeline"></div>
+  </div>
+  <div class="card">
+    <div class="ctitle">Tüm Olaylar</div>
+    <div id="evList"></div>
+  </div>
+</div>
+
+<!-- REPORT -->
+<div class="page" id="page-report">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+    <div class="sec-title" style="margin:0">Yolculuk Raporu</div>
+    <button class="pdf-btn" onclick="genPDF()" id="pdfBtn" disabled>⬇️ PDF İndir</button>
+  </div>
+  <div class="rp-wrap">
+    <div class="rp-head">
+      <div>
+        <div class="rp-title">BANDIRMA-AVX1</div>
+        <div class="rp-sub">Yolculuk Veri Raporu — Altimetre Test Misyonu</div>
+        <div class="rp-sub">Ankara (~900m) → Bandırma (~0m)</div>
+      </div>
+      <div style="text-align:right;font-family:var(--mono);font-size:12px;color:var(--text3)">
+        <div id="rp-date">—</div>
+        <div style="margin-top:4px">AVX1 Station v1.0</div>
+      </div>
+    </div>
+    <div class="rp-grid" id="rpGrid"></div>
+    <div style="margin-bottom:20px">
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">İrtifa Profili</div>
+      <div class="cw" style="height:150px"><canvas id="rpAlt" role="img" aria-label="Rapor irtifa"></canvas></div>
+    </div>
+    <div style="margin-bottom:20px">
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">G Kuvveti & Eğim Açısı</div>
+      <div class="cw" style="height:130px"><canvas id="rpG" role="img" aria-label="Rapor G"></canvas></div>
+    </div>
+    <div id="rpEvents"></div>
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px;font-size:10px;color:var(--text3);font-family:var(--mono);display:flex;justify-content:space-between">
+      <span>AVX1 Station — Altimetre Test Sistemi</span>
+      <span>BMP280 + MPU6050 | Arduino Nano</span>
+    </div>
+  </div>
+</div>
+
+<script>
+let raw=[], pd={time:[],altitude:[],relAlt:[],temperature:[],pressure:[],ax:[],ay:[],az:[],gx:[],gy:[],gz:[],gForce:[],tilt:[]};
+let events=[], charts={}, cType='line';
+
+// ── Tab ──────────────────────────────────────────────────────
+function showTab(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+n).classList.add('active');
+  document.getElementById('tab-'+n).classList.add('active');
+}
+
+// ── Drop ─────────────────────────────────────────────────────
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');if(e.dataTransfer.files[0])processFile(e.dataTransfer.files[0])});
+function handleFile(e){if(e.target.files[0])processFile(e.target.files[0])}
+function processFile(f){const r=new FileReader();r.onload=e=>parseCSV(e.target.result,f.name);r.readAsText(f)}
+
+// ── Parse ────────────────────────────────────────────────────
+function parseCSV(txt,fname){
+  const lines=txt.trim().split('\n');
+  const hdrs=lines[0].toLowerCase().replace(/\r/g,'').split(',').map(h=>h.trim());
+  raw=[];
+  for(let i=1;i<lines.length;i++){
+    const v=lines[i].replace(/\r/g,'').split(',');
+    if(v.length<2)continue;
+    const row={};hdrs.forEach((h,j)=>{row[h]=parseFloat(v[j])||0});raw.push(row);
+  }
+  if(!raw.length){alert('CSV boş veya format hatalı!');return}
+  buildPD(hdrs);detectEvents();renderAll();
+  document.getElementById('sDot').classList.add('on');
+  document.getElementById('sTxt').textContent=raw.length+' kayıt yüklendi';
+  document.getElementById('pdfBtn').disabled=false;
+  document.getElementById('mLabel').textContent=fname.replace(/\.csv$/i,'');
+  showTab('dashboard');
+}
+
+function buildPD(h){
+  const c=(r,k)=>r[k]!==undefined?r[k]:0;
+  pd.time=raw.map((r,i)=>h.includes('timestamp')?r.timestamp/1000:i);
+  pd.altitude=raw.map(r=>c(r,'altitude')||c(r,'alt'));
+  pd.relAlt=raw.map(r=>c(r,'rel_altitude')||c(r,'relative_altitude'));
+  pd.temperature=raw.map(r=>c(r,'temperature')||c(r,'temp'));
+  pd.pressure=raw.map(r=>c(r,'pressure')||c(r,'press'));
+  pd.ax=raw.map(r=>c(r,'ax'));pd.ay=raw.map(r=>c(r,'ay'));pd.az=raw.map(r=>c(r,'az'));
+  pd.gx=raw.map(r=>c(r,'gx'));pd.gy=raw.map(r=>c(r,'gy'));pd.gz=raw.map(r=>c(r,'gz'));
+  pd.gForce=raw.map(r=>c(r,'g_force')||c(r,'gforce')||Math.sqrt(Math.pow(r.ax||0,2)+Math.pow(r.ay||0,2)+Math.pow(r.az||0,2)));
+  pd.tilt=raw.map(r=>c(r,'tilt_angle')||c(r,'tilt'));
+}
+
+// ── Events ───────────────────────────────────────────────────
+function detectEvents(){
+  events=[];
+  const {altitude:alt,gForce:g,ax,tilt,temperature:temp,time}=pd;
+  for(let i=1;i<alt.length;i++){
+    const t=fmtT(time[i]);
+    if(g[i]>1.5) events.push({type:'HIGH_G',time:t,idx:i,val:g[i].toFixed(2)+'g',color:'#e03030',desc:'Yüksek G kuvveti'});
+    if(ax[i]<-0.4) events.push({type:'BRAKE',time:t,idx:i,val:ax[i].toFixed(2)+'g',color:'#d97a00',desc:'Sert fren / ani duruş'});
+    if(alt[i]-alt[i-1]<-5) events.push({type:'DESCENT',time:t,idx:i,val:(alt[i]-alt[i-1]).toFixed(1)+'m',color:'#1a6ef5',desc:'Hızlı irtifa düşüşü'});
+    if(Math.abs(tilt[i]-tilt[i-1])>20) events.push({type:'VIRAJ',time:t,idx:i,val:tilt[i].toFixed(1)+'°',color:'#6d44e8',desc:'Sert viraj / ani eğim'});
+    if(temp[i]-temp[i-1]<-3) events.push({type:'TEMPDROP',time:t,idx:i,val:(temp[i]-temp[i-1]).toFixed(1)+'°C',color:'#00a884',desc:'Ani sıcaklık düşüşü'});
+  }
+  document.getElementById('evCnt').textContent=events.length;
+  document.getElementById('ev-highg').textContent=events.filter(e=>e.type==='HIGH_G').length;
+  document.getElementById('ev-brake').textContent=events.filter(e=>e.type==='BRAKE').length;
+  document.getElementById('ev-desc').textContent=events.filter(e=>e.type==='DESCENT').length;
+  document.getElementById('ev-viraj').textContent=events.filter(e=>e.type==='VIRAJ').length;
+}
+
+function fmtT(s){const sec=Math.round(s),h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),ss=sec%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0')}
+function ds(arr,n=500){if(arr.length<=n)return arr;const s=Math.ceil(arr.length/n),o=[];for(let i=0;i<arr.length;i+=s)o.push(arr[i]);return o}
+
+// ── Chart factory ────────────────────────────────────────────
+const OPTS={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},elements:{point:{radius:0}},scales:{x:{ticks:{color:'#9096a8',maxTicksLimit:8,font:{size:10}},grid:{color:'rgba(0,0,0,0.05)'}},y:{ticks:{color:'#9096a8',font:{size:10}},grid:{color:'rgba(0,0,0,0.05)'}}}};
+
+function mkChart(id,type,labels,datasets,extra){
+  if(charts[id])charts[id].destroy();
+  const ctx=document.getElementById(id).getContext('2d');
+  charts[id]=new Chart(ctx,{type,data:{labels,datasets},options:Object.assign({},OPTS,extra||{})});
+  return charts[id];
+}
+
+// ── Render all ───────────────────────────────────────────────
+function renderAll(){renderMetrics();renderDash();renderCharts();renderEventTimeline();renderEventList();renderReport()}
+
+function renderMetrics(){
+  const {altitude:alt,temperature:temp,gForce:g,pressure:press,tilt,time}=pd;
+  const maxA=Math.max(...alt),minA=Math.min(...alt);
+  const maxT=Math.max(...temp),minT=Math.min(...temp);
+  const maxG=Math.max(...g),avgG=g.reduce((a,b)=>a+b,0)/g.length;
+  const maxTilt=Math.max(...tilt.map(Math.abs)),avgTilt=tilt.map(Math.abs).reduce((a,b)=>a+b,0)/tilt.length;
+  const maxP=Math.max(...press),minP=Math.min(...press),avgP=press.reduce((a,b)=>a+b,0)/press.length;
+  const avgT=temp.reduce((a,b)=>a+b,0)/temp.length;
+  const dur=time[time.length-1]-time[0];
+  const dh=Math.floor(dur/3600),dm=Math.floor((dur%3600)/60);
+
+  document.getElementById('m-maxalt').innerHTML=Math.round(maxA)+'<span class="munit">m</span>';
+  document.getElementById('m-maxalt-t').textContent=fmtT(time[alt.indexOf(maxA)]);
+  document.getElementById('m-minalt').innerHTML=Math.round(minA)+'<span class="munit">m</span>';
+  document.getElementById('m-minalt-t').textContent=fmtT(time[alt.indexOf(minA)]);
+  document.getElementById('m-maxtemp').innerHTML=maxT.toFixed(1)+'<span class="munit">°C</span>';
+  document.getElementById('m-mintemp').textContent='Min: '+minT.toFixed(1)+'°C';
+  document.getElementById('m-maxg').innerHTML=maxG.toFixed(2)+'<span class="munit">g</span>';
+  document.getElementById('m-avgg').textContent='Ort: '+avgG.toFixed(2)+'g';
+  document.getElementById('m-maxtilt').innerHTML=maxTilt.toFixed(1)+'<span class="munit">°</span>';
+  document.getElementById('m-avgtilt').textContent='Ort: '+avgTilt.toFixed(1)+'°';
+  document.getElementById('m-altdiff').innerHTML=Math.round(maxA-minA)+'<span class="munit">m</span>';
+  document.getElementById('m-avgtemp').innerHTML=avgT.toFixed(1)+'<span class="munit">°C</span>';
+  document.getElementById('m-temprange').textContent=minT.toFixed(1)+'°C – '+maxT.toFixed(1)+'°C';
+  document.getElementById('m-pressdiff').innerHTML=(maxP-minP).toFixed(1)+'<span class="munit">hPa</span>';
+  document.getElementById('m-avgpress').textContent='Ort: '+avgP.toFixed(1)+' hPa';
+  document.getElementById('m-dur').textContent=dh+'s '+dm+'dk';
+  document.getElementById('m-samples').textContent=raw.length+' kayıt';
+  document.getElementById('rp-date').textContent=new Date().toLocaleDateString('tr-TR');
+}
+
+function renderDash(){
+  const M=400;
+  const tl=ds(pd.time,M).map(fmtT);
+  const dsa=k=>ds(pd[k],M);
+  mkChart('dAlt','line',tl,[{data:dsa('altitude'),borderColor:'#1a6ef5',backgroundColor:'rgba(26,110,245,0.08)',fill:true,borderWidth:1.5,tension:.3}]);
+  mkChart('dG','line',tl,[{data:dsa('gForce'),borderColor:'#e03030',backgroundColor:'rgba(224,48,48,0.08)',fill:true,borderWidth:1.5,tension:.3}]);
+  mkChart('dTemp','line',tl,[
+    {data:dsa('temperature'),borderColor:'#d97a00',borderWidth:1.5,tension:.3},
+    {data:dsa('pressure'),borderColor:'#00a884',borderWidth:1.2,tension:.3,borderDash:[4,2]},
+  ]);
+  mkChart('dTilt','line',tl,[{data:dsa('tilt'),borderColor:'#6d44e8',backgroundColor:'rgba(109,68,232,0.07)',fill:true,borderWidth:1.5,tension:.3}]);
+
+  // histogram
+  const alt=pd.altitude,mn=Math.min(...alt),mx=Math.max(...alt),bins=20,bs=(mx-mn)/bins;
+  const hd=Array(bins).fill(0),hl=[];
+  for(let i=0;i<bins;i++)hl.push(Math.round(mn+i*bs)+'m');
+  alt.forEach(v=>{const b=Math.min(Math.floor((v-mn)/bs),bins-1);hd[b]++});
+  mkChart('dHisto','bar',hl,[{data:hd,backgroundColor:'rgba(26,110,245,0.4)',borderColor:'#1a6ef5',borderWidth:1}]);
+
+  const el=document.getElementById('dEvents');
+  const last5=events.slice(-5).reverse();
+  el.innerHTML=last5.length?last5.map(ev=>evHTML(ev)).join(''):
+    '<div style="color:var(--text3);font-size:13px;padding:12px">Olay tespit edilmedi</div>';
+}
+
+function evHTML(ev){return`<div class="ev-item" style="--ec:${ev.color}"><span class="ev-time">${ev.time}</span><span class="ev-type">${ev.type}</span><div><div class="ev-desc">${ev.desc}</div><div class="ev-val">${ev.val}</div></div></div>`}
+
+function renderCharts(){
+  const M=600;
+  const tl=ds(pd.time,M).map(fmtT);
+  const dsa=k=>ds(pd[k],M);
+
+  const series=[
+    {key:'altitude',label:'İrtifa (m)',color:'#1a6ef5'},
+    {key:'temperature',label:'Sıcaklık (°C)',color:'#d97a00'},
+    {key:'pressure',label:'Basınç (hPa)',color:'#00a884'},
+    {key:'gForce',label:'G Kuvveti',color:'#e03030'},
+    {key:'tilt',label:'Eğim (°)',color:'#6d44e8'},
+  ];
+  const active=new Set(series.map(s=>s.key));
+
+  const legend=document.getElementById('mainLegend');
+  legend.innerHTML=series.map(s=>`<div class="li" data-k="${s.key}" onclick="toggleS('${s.key}',this)" style="border:1px solid ${s.color}22"><div class="ld" style="background:${s.color}"></div><span>${s.label}</span></div>`).join('');
+
+  function buildDS(){return series.filter(s=>active.has(s.key)).map(s=>({label:s.label,data:dsa(s.key),borderColor:s.color,backgroundColor:s.color+'18',fill:false,borderWidth:1.5,tension:.3,borderDash:s.key==='pressure'?[4,2]:undefined}))}
+
+  window.toggleS=function(k,el){
+    if(active.has(k)){active.delete(k);el.style.opacity='.35'}else{active.add(k);el.style.opacity='1'}
+    charts['mainChart'].data.datasets=buildDS();charts['mainChart'].update();
+  };
+  window.setType=function(t,btn){
+    cType=t;
+    document.querySelectorAll('#typeCtrl .cbtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    charts['mainChart'].config.type=t;charts['mainChart'].update();
+  };
+
+  mkChart('mainChart',cType,tl,buildDS());
+  mkChart('accelChart','line',tl,[
+    {data:dsa('ax'),borderColor:'#e03030',borderWidth:1.2,tension:.2},
+    {data:dsa('ay'),borderColor:'#1a6ef5',borderWidth:1.2,tension:.2,borderDash:[4,2]},
+    {data:dsa('az'),borderColor:'#00a884',borderWidth:1.2,tension:.2,borderDash:[2,2]},
+  ]);
+  mkChart('gyroChart','line',tl,[
+    {data:dsa('gx'),borderColor:'#6d44e8',borderWidth:1.2,tension:.2},
+    {data:dsa('gy'),borderColor:'#d97a00',borderWidth:1.2,tension:.2,borderDash:[4,2]},
+    {data:dsa('gz'),borderColor:'#e03030',borderWidth:1.2,tension:.2,borderDash:[2,2]},
+  ]);
+  mkChart('tiltChart','line',tl,[
+    {data:dsa('tilt'),borderColor:'#6d44e8',borderWidth:2,tension:.3,fill:true,backgroundColor:'rgba(109,68,232,0.07)'},
+    {data:dsa('gForce'),borderColor:'#e03030',borderWidth:1.5,tension:.3,borderDash:[4,2]},
+  ]);
+}
+
+function renderEventTimeline(){
+  const tl=document.getElementById('evTimeline');
+  if(!events.length){tl.innerHTML='<div style="color:var(--text3);padding:16px;font-size:13px">Olay tespit edilmedi</div>';return}
+  const tot=pd.time[pd.time.length-1]-pd.time[0];
+  const marks=events.map(ev=>{
+    const pct=((pd.time[ev.idx]-pd.time[0])/tot*100).toFixed(1);
+    return`<div class="tl-mark" style="left:${pct}%;background:${ev.color}" title="${ev.type} @ ${ev.time}: ${ev.val}"></div>`;
+  }).join('');
+  tl.innerHTML=`<div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:6px">Başlangıç → Bitiş</div>
+    <div class="tl-bar">${marks}</div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text3);font-family:var(--mono)">
+      <span>${fmtT(pd.time[0])}</span><span>${fmtT(pd.time[pd.time.length-1])}</span>
+    </div>`;
+}
+
+function renderEventList(){
+  const el=document.getElementById('evList');
+  el.innerHTML=events.length?events.map(evHTML).join(''):
+    '<div style="color:var(--text3);padding:16px;font-size:13px">Olay tespit edilmedi</div>';
+}
+
+function renderReport(){
+  const {altitude:alt,temperature:temp,gForce:g,pressure:press,tilt,time}=pd;
+  const maxTilt=Math.max(...tilt.map(Math.abs));
+  const stats=[
+    {l:'Maks İrtifa',v:Math.round(Math.max(...alt))+' m',c:'#1a6ef5'},
+    {l:'Min İrtifa',v:Math.round(Math.min(...alt))+' m',c:'#00a884'},
+    {l:'İrtifa Farkı',v:Math.round(Math.max(...alt)-Math.min(...alt))+' m',c:'#6d44e8'},
+    {l:'Maks G',v:Math.max(...g).toFixed(2)+' g',c:'#e03030'},
+    {l:'Maks Eğim',v:maxTilt.toFixed(1)+'°',c:'#6d44e8'},
+    {l:'Ort Sıcaklık',v:(temp.reduce((a,b)=>a+b,0)/temp.length).toFixed(1)+'°C',c:'#d97a00'},
+    {l:'Tespit Edilen Olay',v:events.length+' adet',c:'#5a5f70'},
+    {l:'Toplam Kayıt',v:raw.length+' satır',c:'#5a5f70'},
+    {l:'Süre',v:fmtT(time[time.length-1]-time[0]),c:'#5a5f70'},
+  ];
+  document.getElementById('rpGrid').innerHTML=stats.map(s=>`<div class="rp-stat" style="border-left:3px solid ${s.c}"><div class="rp-slabel">${s.l}</div><div class="rp-sval" style="color:${s.c}">${s.v}</div></div>`).join('');
+
+  if(events.length){
+    document.getElementById('rpEvents').innerHTML=`
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px">Tespit Edilen Olaylar (${events.length})</div>
+      ${events.slice(0,8).map(ev=>`<div style="display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;font-family:var(--mono)">
+        <span style="color:var(--text3);min-width:58px">${ev.time}</span>
+        <span style="color:${ev.color};min-width:70px">${ev.type}</span>
+        <span>${ev.desc}</span>
+        <span style="margin-left:auto;color:var(--text2)">${ev.val}</span>
+      </div>`).join('')}`;
+  }
+
+  const M=300,tl=ds(pd.time,M).map(fmtT),dsa=k=>ds(pd[k],M);
+  mkChart('rpAlt','line',tl,[{data:dsa('altitude'),borderColor:'#1a6ef5',backgroundColor:'rgba(26,110,245,0.07)',fill:true,borderWidth:1.5,tension:.3}]);
+  mkChart('rpG','line',tl,[
+    {data:dsa('gForce'),borderColor:'#e03030',borderWidth:1.5,tension:.3},
+    {data:dsa('tilt'),borderColor:'#6d44e8',borderWidth:1.2,tension:.3,borderDash:[4,2]},
+  ]);
+}
+
+// ── PDF ──────────────────────────────────────────────────────
+function genPDF(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const {altitude:alt,temperature:temp,gForce:g,pressure:press,tilt,time}=pd;
+  const date=new Date().toLocaleDateString('tr-TR');
+  const maxTilt=Math.max(...tilt.map(Math.abs));
+
+  doc.setFillColor(248,249,251);doc.rect(0,0,210,297,'F');
+  doc.setFillColor(255,255,255);doc.rect(0,0,210,46,'F');
+  doc.setDrawColor(26,110,245);doc.setLineWidth(0.6);doc.line(0,46,210,46);
+
+  doc.setTextColor(26,110,245);doc.setFontSize(22);doc.setFont('helvetica','bold');doc.text('BANDIRMA-AVX1',16,18);
+  doc.setFontSize(10);doc.setTextColor(90,95,112);doc.setFont('helvetica','normal');
+  doc.text('Yolculuk Veri Raporu — Altimetre Test Misyonu',16,27);
+  doc.text('Ankara → Bandırma | BMP280 + MPU6050 | Arduino Nano',16,34);
+  doc.text(date+' | AVX1 Station v1.0',16,41);
+
+  const rows=[
+    ['Maks İrtifa',Math.round(Math.max(...alt))+' m'],['Min İrtifa',Math.round(Math.min(...alt))+' m'],
+    ['İrtifa Farkı',Math.round(Math.max(...alt)-Math.min(...alt))+' m'],
+    ['Maks G',Math.max(...g).toFixed(2)+' g'],['Ort G',(g.reduce((a,b)=>a+b,0)/g.length).toFixed(2)+' g'],
+    ['Maks Eğim',maxTilt.toFixed(1)+'°'],
+    ['Maks Sıcaklık',Math.max(...temp).toFixed(1)+' °C'],['Min Sıcaklık',Math.min(...temp).toFixed(1)+' °C'],
+    ['Ort Sıcaklık',(temp.reduce((a,b)=>a+b,0)/temp.length).toFixed(1)+' °C'],
+    ['Basınç Farkı',(Math.max(...press)-Math.min(...press)).toFixed(1)+' hPa'],
+    ['Toplam Kayıt',raw.length+' satır'],['Tespit Edilen Olay',events.length+' adet'],
+  ];
+
+  let y=54;
+  doc.setFontSize(8);doc.setTextColor(26,110,245);doc.setFont('helvetica','bold');doc.text('ÖZET İSTATİSTİKLER',16,y);y+=5;
+  doc.setDrawColor(200,210,230);doc.setLineWidth(0.2);doc.line(16,y,194,y);y+=4;
+
+  const cw=57;
+  rows.forEach((row,i)=>{
+    const col=i%3,x=16+col*(cw+6);
+    if(col===0&&i>0)y+=14;
+    doc.setFillColor(244,245,247);doc.roundedRect(x,y,cw,12,2,2,'F');
+    doc.setTextColor(144,150,168);doc.setFontSize(7);doc.setFont('helvetica','normal');doc.text(row[0],x+4,y+5);
+    doc.setTextColor(26,29,36);doc.setFontSize(9);doc.setFont('helvetica','bold');doc.text(row[1],x+4,y+10);
+  });
+  y+=22;
+
+  // irtifa grafiği
+  doc.setTextColor(26,110,245);doc.setFontSize(8);doc.setFont('helvetica','bold');doc.text('İRTİFA PROFİLİ',16,y);y+=5;
+  doc.setDrawColor(200,210,230);doc.setLineWidth(0.2);doc.line(16,y,194,y);y+=3;
+  const gw=178,gh=38;
+  doc.setFillColor(248,249,251);doc.rect(16,y,gw,gh,'F');
+  doc.setDrawColor(220,225,235);doc.setLineWidth(0.1);
+  for(let i=0;i<=4;i++)doc.line(16,y+i*(gh/4),16+gw,y+i*(gh/4));
+  const minA=Math.min(...alt),maxA=Math.max(...alt),ar=maxA-minA||1;
+  const step=Math.max(1,Math.floor(alt.length/250));
+  doc.setDrawColor(26,110,245);doc.setLineWidth(0.5);
+  for(let i=step;i<alt.length;i+=step){
+    doc.line(16+((i-step)/alt.length)*gw,y+gh-((alt[i-step]-minA)/ar)*gh,
+             16+(i/alt.length)*gw,y+gh-((alt[i]-minA)/ar)*gh);
+  }
+  doc.setTextColor(144,150,168);doc.setFontSize(7);doc.setFont('helvetica','normal');
+  doc.text(Math.round(maxA)+'m',18,y+4);doc.text(Math.round(minA)+'m',18,y+gh-1);
+  y+=gh+8;
+
+  // G & eğim
+  doc.setTextColor(26,110,245);doc.setFontSize(8);doc.setFont('helvetica','bold');doc.text('G KUVVETİ & EĞİM AÇISI',16,y);y+=5;
+  doc.setDrawColor(200,210,230);doc.setLineWidth(0.2);doc.line(16,y,194,y);y+=3;
+  const gh2=26;
+  doc.setFillColor(248,249,251);doc.rect(16,y,gw,gh2,'F');
+  const minG=Math.min(...g),maxG=Math.max(...g),gr=maxG-minG||1;
+  doc.setDrawColor(224,48,48);doc.setLineWidth(0.4);
+  for(let i=step;i<g.length;i+=step){
+    doc.line(16+((i-step)/g.length)*gw,y+gh2-((g[i-step]-minG)/gr)*gh2,
+             16+(i/g.length)*gw,y+gh2-((g[i]-minG)/gr)*gh2);
+  }
+  const minTl=Math.min(...tilt),maxTl=Math.max(...tilt),tr2=maxTl-minTl||1;
+  doc.setDrawColor(109,68,232);doc.setLineWidth(0.3);
+  for(let i=step;i<tilt.length;i+=step){
+    doc.line(16+((i-step)/tilt.length)*gw,y+gh2-((tilt[i-step]-minTl)/tr2)*gh2,
+             16+(i/tilt.length)*gw,y+gh2-((tilt[i]-minTl)/tr2)*gh2);
+  }
+  y+=gh2+8;
+
+  // olaylar
+  if(events.length){
+    doc.setTextColor(26,110,245);doc.setFontSize(8);doc.setFont('helvetica','bold');
+    doc.text('TESPİT EDİLEN OLAYLAR ('+events.length+')',16,y);y+=5;
+    doc.setDrawColor(200,210,230);doc.setLineWidth(0.2);doc.line(16,y,194,y);y+=3;
+    events.slice(0,Math.min(12,events.length)).forEach((ev,idx)=>{
+      if(y>272)return;
+      doc.setFillColor(idx%2===0?244:240,idx%2===0?245:241,idx%2===0?247:243);
+      doc.rect(16,y,gw,6,'F');
+      doc.setTextColor(144,150,168);doc.setFontSize(7);doc.setFont('helvetica','normal');doc.text(ev.time,18,y+4.5);
+      doc.setTextColor(26,29,36);doc.text(ev.type,40,y+4.5);
+      doc.text(ev.desc,72,y+4.5);
+      doc.setTextColor(90,95,112);doc.text(ev.val,185,y+4.5,{align:'right'});
+      y+=6;
+    });
+  }
+
+  doc.setDrawColor(200,210,230);doc.setLineWidth(0.3);doc.line(16,280,194,280);
+  doc.setTextColor(144,150,168);doc.setFontSize(7);doc.setFont('helvetica','normal');
+  doc.text('AVX1 Station — Altimetre Test Sistemi',16,286);
+  doc.text('BMP280 + MPU6050 | Arduino Nano | '+date,194,286,{align:'right'});
+
+  doc.save('BANDIRMA-AVX1-Raporu.pdf');
+}
+
+// ── Demo data ────────────────────────────────────────────────
+function loadDemo(){
+  const rows=[],n=2000;
+  let alt=890,temp=12,press=910;
+  for(let i=0;i<n;i++){
+    const prog=i/n;
+    alt+=(Math.sin(prog*3.14)*2-.8)+(Math.random()-.5)*3;
+    alt=Math.max(10,Math.min(1200,alt));
+    temp=12-prog*11+Math.sin(prog*6)*2+(Math.random()-.5)*.5;
+    press=910+prog*90+(Math.random()-.5)*2;
+    let ax=(Math.random()-.5)*.1,ay=(Math.random()-.5)*.08,az=(Math.random()-.5)*.04;
+    let gx=(Math.random()-.5)*5,gy=(Math.random()-.5)*5,gz=(Math.random()-.5)*2;
+    if(i%200===50){ax=-0.6;gx=20;gy=15}
+    const gf=Math.sqrt(ax*ax+ay*ay+az*az);
+    const tilt=Math.atan2(ay,az)*57.2958;
+    rows.push([i*500,alt.toFixed(2),(alt-890).toFixed(2),temp.toFixed(2),press.toFixed(2),ax.toFixed(3),ay.toFixed(3),az.toFixed(3),gx.toFixed(2),gy.toFixed(2),gz.toFixed(2),gf.toFixed(3),tilt.toFixed(2)].join(','));
+  }
+  parseCSV('timestamp,altitude,rel_altitude,temperature,pressure,ax,ay,az,gx,gy,gz,g_force,tilt_angle\n'+rows.join('\n'),'DEMO_LOG.CSV');
+}
+</script>
+</body>
+</html>
