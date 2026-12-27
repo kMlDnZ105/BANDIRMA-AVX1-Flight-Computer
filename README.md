@@ -1,4 +1,4 @@
-# 🛰️ BANDIRMA-AVX1 — Aviyonik Uçuş Bilgisayarı Prototipi
+# 🛰️ AVX1 — Aviyonik Uçuş Bilgisayarı Prototipi
 
 ![Platform](https://img.shields.io/badge/Platform-ATmega328P-blue?style=flat-square)
 ![Sensor](https://img.shields.io/badge/IMU-MPU6050-green?style=flat-square)
@@ -14,7 +14,7 @@
 
 ## 📌 Projeye Genel Bakış
 
-BANDIRMA-AVX1, sıfırdan tasarlanmış bir **aviyonik uçuş bilgisayarı prototipidir.** Temel amacı; atmosferik basınç (barometrik irtifa), 3 eksenli ivme/jiroskop (IMU) ve sıcaklık verilerini gerçek zamanlı olarak kaydetmek, kilitlenmeye karşı donanım güvencesi altında SD karta yazmak ve ardından özel geliştirilen bir yer istasyonu arayüzünde analiz etmektir.
+AVX1, sıfırdan tasarlanmış bir **aviyonik uçuş bilgisayarı prototipidir.** Temel amacı; atmosferik basınç (barometrik irtifa), 3 eksenli ivme/jiroskop (IMU) ve sıcaklık verilerini gerçek zamanlı olarak kaydetmek, kilitlenmeye karşı donanım güvencesi altında SD karta yazmak ve ardından özel geliştirilen bir yer istasyonu arayüzünde analiz etmektir.
 
 Sistem; model roket ve insansız hava aracı (UAV) uygulamaları için temel telemetri altyapısı olmak üzere tasarlanmıştır.
 
